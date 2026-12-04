@@ -4,6 +4,7 @@
   "extends": ["config:recommended"],
   "baseBranchPatterns": ["master", "/^(20261[12]|20(2[7-9]|[3-9][0-9])(0[1-9]|1[0-2]))$/"],
   "reviewers": ["team:sonic-security-wg"],
+  "ignorePaths": ["**/node_modules/**", "**/bower_components/**", "**/vendor/**", "**/examples/**", "**/__tests__/**", "**/__fixtures__/**"],
   "dependencyDashboard": true,
   "osvVulnerabilityAlerts": true,
   "separateMajorMinor": true,
