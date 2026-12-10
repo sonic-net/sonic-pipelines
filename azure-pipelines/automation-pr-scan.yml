@@ -260,6 +260,11 @@ jobs:
               pr=$(echo $prs | jq .[$i])
               echo $pr | jq [.url,.author.login,.labels[].name]
               url=$(echo $pr | jq .url -r)
+              # Temporarily pause Qualified-approval processing
+              if echo "$pr" | jq -e '.labels[]? | select(.name == "Qualified-approval")' > /dev/null; then
+                echo "Skipping $url: Qualified-approval PR processing is temporarily disabled." >> skip_prs.log
+                continue
+              fi
               if echo "$qualified_approval_prs" | jq -e --arg url "$url" 'any(.url == $url and .isDraft == true)' > /dev/null; then
                 echo "Skipping $url: Qualified-approval PR is a draft." >> skip_prs.log
                 continue
