@@ -83,5 +83,10 @@
         "ownerName": "Tamer Ahmed",
         "ownerEmail": "tamerahmed@microsoft.com",
         "githubAccount": "tahmed-dev"
+    },
+    "202609": {
+        "ownerName": "Shawn Dashuai Zhang",
+        "ownerEmail": "dashuaizhang@microsoft.com",
+        "githubAccount": "sdszhang"
     }
 }

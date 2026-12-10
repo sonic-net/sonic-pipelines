@@ -42,6 +42,7 @@ steps:
         branch_base=$branch
         branch_head=$branch
         remote=head
+        upstream_repo="sonic-net/sonic-buildimage"
         if [[ $branch_head == "master" ]]; then
           branch_head=master
         fi
@@ -79,6 +80,11 @@ steps:
         fi
         if [[ $branch_head == "202608" ]]; then
           branch_head=202605
+        fi
+        if [[ $branch_base == "202609" ]]; then
+          branch_head=202608
+          remote=origin
+          upstream_repo="Azure/sonic-buildimage-msft"
         fi
         rc=0
         git ls-remote --exit-code origin refs/heads/$branch_base || rc=$?
@@ -145,7 +151,7 @@ steps:
             --arg repo "Azure/sonic-buildimage-msft" \
             --arg branch "$branch_base" \
             --arg commit "$head_commit" \
-            --arg upstream_repo "sonic-net/sonic-buildimage" \
+            --arg upstream_repo "$upstream_repo" \
             --arg upstream_branch "$branch_head" \
             '{repo: $repo, branch: $branch, commit: $commit, upstream_repo: $upstream_repo, upstream_branch: $upstream_branch}' >> "$conflicts_file"
           git merge --abort
@@ -175,7 +181,7 @@ steps:
         git push https://mssonicbld:$TOKEN@github.com/mssonicbld/sonic-buildimage-msft HEAD:sonicbld/$branch_base-merge -f
         # create PR
         rc=0
-        url_=$(gh pr create -R Azure/sonic-buildimage-msft -H mssonicbld:sonicbld/$branch_base-merge -B $branch_base -t "[code sync] Merge code from sonic-net/sonic-buildimage:$branch_head to $branch_base" -b "$body" -l automerge 2>&1) || rc=$?
+        url_=$(gh pr create -R Azure/sonic-buildimage-msft -H mssonicbld:sonicbld/$branch_base-merge -B $branch_base -t "[code sync] Merge code from $upstream_repo:$branch_head to $branch_base" -b "$body" -l automerge 2>&1) || rc=$?
         if [[ $rc -ne 0 ]] && ! echo "$url_" | grep -q "already exists"; then
           echo "##vso[task.logissue type=error]Failed to create the code sync PR for $branch_base"
           echo "$url_"

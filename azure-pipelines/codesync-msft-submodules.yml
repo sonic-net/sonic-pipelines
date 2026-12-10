@@ -60,6 +60,7 @@ steps:
           branch_base=$branch
           branch_head=$branch
           origin=origin
+          upstream_repo="sonic-net/$repo"
           if [[ $branch == "202412" ]]; then
             branch_head=202411
           fi
@@ -96,6 +97,11 @@ steps:
           fi
           if [[ $branch == "202612" ]]; then
             branch_head=202611
+          fi
+          if [[ $branch_base == "202609" ]]; then
+            branch_head=202608
+            origin=base
+            upstream_repo="Azure/$repo.msft"
           fi
           echo "- $branch" | tee -a $cur_dir/log
           rc=0
@@ -139,7 +145,7 @@ steps:
               --arg repo "$repo_name" \
               --arg branch "$branch_base" \
               --arg commit "$head_commit" \
-              --arg upstream_repo "sonic-net/$repo" \
+              --arg upstream_repo "$upstream_repo" \
               --arg upstream_branch "$branch_head" \
               '{repo: $repo, branch: $branch, commit: $commit, upstream_repo: $upstream_repo, upstream_branch: $upstream_branch}' >> $cur_dir/conflicts.jsonl
             git merge --abort
@@ -161,7 +167,7 @@ steps:
           git push https://mssonicbld:$TOKEN@github.com/mssonicbld/$repo.msft HEAD:sonicbld/$branch-merge -f
           # craete PR
           rc=0
-          url_=$(gh pr create -R Azure/$repo.msft -H mssonicbld:sonicbld/$branch-merge -B $branch_base -t "[code sync] Merge code from sonic-net/$repo:$branch_head to $branch" -b "$body" -l automerge 2>&1) || rc=$?
+          url_=$(gh pr create -R Azure/$repo.msft -H mssonicbld:sonicbld/$branch-merge -B $branch_base -t "[code sync] Merge code from $upstream_repo:$branch_head to $branch" -b "$body" -l automerge 2>&1) || rc=$?
           if [[ $rc -ne 0 ]] && ! echo "$url_" | grep -q "already exists"; then
             echo "$url_"
             exit $rc
