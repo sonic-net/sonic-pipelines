@@ -128,7 +128,7 @@ labeled(){
     if [[ $REPO == "sonic-mgmt" ]]; then
         echo $ACTION_LABEL | grep msft- || return 0
     fi
-    if echo $ACTION_LABEL | grep -E '^Approved for (msft-)?[0-9]{6} Branch$'; then
+    if echo $ACTION_LABEL | grep -Ei '^Approved for (msft-)?[0-9]{6} Branch$'; then
         release_owner_key=$(echo $ACTION_LABEL | grep -Eo "[0-9]{6}")
         release_team="release-manager-$release_owner_key"
         if gh api "orgs/$ORG/teams/$release_team" &>/dev/null; then
@@ -149,7 +149,7 @@ synchronize(){
     echo [ AUTO CHERRY PICK ] synchronize: $PR_LABELS $PR_URL
     IFS=, read -a labels <<< $PR_LABELS
     for label in "${labels[@]}"; do
-        if echo $label | grep -E '^Approved for (msft-)?[0-9]{6} Branch$'; then
+        if echo $label | grep -Ei '^Approved for (msft-)?[0-9]{6} Branch$'; then
             if [[ $REPO == "sonic-mgmt" ]];then
                 echo $label | grep msft- || continue
             fi
@@ -162,7 +162,7 @@ closed(){
     echo [ AUTO CHERRY PICK ] closed: $PR_LABELS $PR_URL
     IFS=, read -a labels <<< $PR_LABELS
     for label in "${labels[@]}"; do
-        if echo $label | grep -E '^Approved for (msft-)?[0-9]{6} Branch$'; then
+        if echo $label | grep -Ei '^Approved for (msft-)?[0-9]{6} Branch$'; then
             if [[ $REPO == "sonic-mgmt" ]];then
                 echo $label | grep msft- || continue
             fi
