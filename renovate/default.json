@@ -57,6 +57,12 @@
       "pinDigests": true
     },
     {
+      "description": "A dependency that config:recommended already groups, such as go-openapi, carries that group's groupSlug, and Renovate then builds the branch name from the raw text of any later groupName, braces and all. The ecosystem group below would put such dependencies, and their security updates, on datasource-updatetype-updates, one branch shared across ecosystems. Clearing the slug names the branch from the filled-in groupName",
+      "matchBaseBranches": ["master"],
+      "matchUpdateTypes": ["patch", "minor"],
+      "groupSlug": null
+    },
+    {
       "description": "Group patch and minor updates per ecosystem on master",
       "matchBaseBranches": ["master"],
       "matchUpdateTypes": ["patch", "minor"],
