@@ -36,7 +36,7 @@ class Contributor:
         organization: ORGANIZATION = None,
         github_login: str = None,
         github_id: int = None,
-        available_to_review: bool = False,
+        available_to_review: bool = True,
     ):
         """Initialize a Contributor object.
 
