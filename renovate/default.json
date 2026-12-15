@@ -51,6 +51,12 @@
       "rangeStrategy": "widen"
     },
     {
+      "description": "Widen a range in a Python package's install-requirements.txt, the runtime requirements its setup.py and BUILD.bazel read, as for setup.py: protobuf>=5.29.6,<8 becomes >=5.29.6,<9 and keeps the versions installed today",
+      "matchManagers": ["pip_requirements"],
+      "matchFileNames": ["**/install-requirements.txt"],
+      "rangeStrategy": "widen"
+    },
+    {
       "description": "Pin GitHub Actions and reusable workflows to a commit digest. Semgrep's blocking github-actions-mutable-action-tag rule fails every changed uses: line that names a tag",
       "matchManagers": ["github-actions"],
       "matchDepTypes": ["action", "workflow"],
