@@ -22,6 +22,7 @@
   },
   "postUpdateOptions": ["gomodTidy", "gomodUpdateImportPaths"],
   "lockFileMaintenance": { "enabled": true },
+  "ignoreDeps": ["sonic-config-engine", "sonic-platform-common", "sonic-py-common", "sonic-utilities", "sonic-yang-mgmt", "sonic-yang-models", "swsssdk"],
   "vulnerabilityAlerts": {
     "enabled": true,
     "labels": ["security"],
