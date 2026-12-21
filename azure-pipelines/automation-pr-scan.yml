@@ -394,6 +394,19 @@ jobs:
               created_at=$(echo $pr | jq .createdAt -r)
               checks=$(echo $pr | jq .statusCheckRollup)
               base_ref=$(echo $pr | jq .baseRefName -r)
+              if [[ "$base_ref" == "202605" ]] && jq -e --arg url "$url" 'any(.[]; .url == $url)' <<< "$upgrade_versions_prs" > /dev/null; then
+                backport_labels=$(jq -r '
+                  [.labels[].name | ascii_downcase] as $existing
+                  | ["Tested for msft-202608 Branch", "Request for msft-202608 Branch", "Approved for msft-202608 Branch"]
+                  | map(select(ascii_downcase | IN($existing[]) | not))
+                  | join(",")
+                ' <<< "$pr")
+                if [[ -n "$backport_labels" ]] && ! label_output=$(gh pr edit "$url" -R "$repo" --add-label "$backport_labels" 2>&1); then
+                  echo "    $url: failed to add backport labels: $label_output" >> failure_prs.log
+                  (( ++rc ))
+                  continue
+                fi
+              fi
               echo $repo | grep ^Azure/ && base_ref=msft-$base_ref
               cc=$(echo $checks | jq length)
               set -x
