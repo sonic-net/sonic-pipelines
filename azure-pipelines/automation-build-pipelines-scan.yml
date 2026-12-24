@@ -5,6 +5,8 @@ parameters:
 - name: targetProject
   type: string
   default: build
+  values:
+  - build
 
 variables:
   - group: sonicbld
@@ -25,6 +27,9 @@ jobs:
     env:
       CERT: $(cert-noti)
       SCAN_BRANCHES: $(SCAN_BRANCHES)
+      TARGET_PROJECT: ${{ parameters.targetProject }}
+      COLLECTION_URI: $(System.CollectionUri)
+      RUNS_TEMP_DIR: $(Agent.TempDirectory)
     inputs:
       azureSubscription: mssonic-automation-umi
       scriptType: bash
@@ -32,13 +37,27 @@ jobs:
       inlineScript: |
         set -euo pipefail
 
+        mapfile -t branches < <(tr ',[:space:]' '\n' <<< "$SCAN_BRANCHES" | sed '/^$/d')
+        if (( ${#branches[@]} == 0 )); then
+          echo 'The branches pipeline variable must contain at least one branch.'
+          exit 1
+        fi
+        for branch in "${branches[@]}"; do
+          name=${branch#refs/heads/}
+          if [[ ! "$name" =~ ^[A-Za-z0-9][A-Za-z0-9._/-]*$ || "$name" == refs/* ]] ||
+             ! git check-ref-format "refs/heads/$name"; then
+            echo 'SCAN_BRANCHES must contain valid Git branch names or refs/heads/ refs.' >&2
+            exit 1
+          fi
+        done
+
         az extension add --name azure-devops --yes
         AZURE_DEVOPS_EXT_PAT=$(az account get-access-token \
           --resource 499b84ac-1321-427f-aa17-267ca6975798 \
           --query accessToken -o tsv)
         export AZURE_DEVOPS_EXT_PAT
 
-        echo $CERT | base64 -d > cert.pfx
+        printf '%s' "$CERT" | base64 -d > cert.pfx
         thumbprint=$(openssl pkcs12 -in cert.pfx -nokeys -nodes -passin pass: | openssl x509 -noout -fingerprint -sha1 | sed 's/^.*=//' | tr -d ':' | tr 'A-Z' 'a-z')
 
         mapfile -t pipeline_ids < <(
@@ -51,14 +70,13 @@ jobs:
 
         scan_args=()
         index=0
-        while IFS= read -r branch; do
-          branch_ref="$branch"
-          [[ "$branch_ref" == refs/* ]] || branch_ref="refs/heads/$branch_ref"
-          runs_file="$(Agent.TempDirectory)/scheduled-runs-$index.json"
+        for branch in "${branches[@]}"; do
+          branch_ref="refs/heads/${branch#refs/heads/}"
+          runs_file="$RUNS_TEMP_DIR/scheduled-runs-$index.json"
           echo "Querying scheduled runs for $branch_ref"
           az pipelines runs list \
-            --organization "$(System.CollectionUri)" \
-            --project '${{ parameters.targetProject }}' \
+            --organization "$COLLECTION_URI" \
+            --project "$TARGET_PROJECT" \
             --pipeline-ids "${pipeline_ids[@]}" \
             --branch "$branch_ref" \
             --reason schedule \
@@ -68,12 +86,7 @@ jobs:
             --output json > "$runs_file"
           scan_args+=(--branch-runs "$branch" "$runs_file")
           ((index += 1))
-        done < <(tr ', ' '\n\n' <<< "$SCAN_BRANCHES" | sed '/^$/d')
-
-        if (( index == 0 )); then
-          echo 'The branches pipeline variable must contain at least one branch.'
-          exit 1
-        fi
+        done
 
         python3 azure-pipelines/scripts/scan-scheduled-runs.py \
           --pipelines azure-pipelines/build-pipelines.json \
@@ -82,5 +95,5 @@ jobs:
           --minimum-failed-days 3 \
           --notification-url "https://notice-center.azurewebsites.net/noti_center/notice" \
           --thumbprint "$thumbprint" \
-          --build-url-base "$(System.CollectionUri)${{ parameters.targetProject }}/_build?definitionId=" \
+          --build-url-base "${COLLECTION_URI}${TARGET_PROJECT}/_build?definitionId=" \
           "${scan_args[@]}"
