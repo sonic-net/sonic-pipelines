@@ -33,9 +33,6 @@ jobs:
         sudo apt update
         sudo apt install gh jq -y
 
-        echo $TOKEN | gh auth login --with-token
-      env:
-        TOKEN: $(GITHUB-TOKEN)
       displayName: install dependencies
     - script: |
         set -ex
@@ -233,26 +230,27 @@ jobs:
             /^[a-z]+[[:space:]]*\([[:space:]]*$/ { block = $1; next }
             { if (block != "") $0 = block " " $0; $1 = $1; if ($1 != "require" && $1 != "go") print }' | sort
         }
-        repos="$SCAN_REPOS"
+        source azure-pipelines/scripts/scan-repositories.sh
+        read_scan_repositories "$SCAN_REPOS" "${EXTRA_SCAN_REPOS:-}"
         branch_owners=$(cat azure-pipelines/release-branch-owners.json)
         rm -rf failure_prs.log skip_prs.log
         rc=0
         qualified_errors=false
-          for repo in $repos $(EXTRA_REPOS); do
+          for repo in "${scan_repositories[@]}"; do
             echo ======== working for $repo ========
-            echo $repo >> failure_prs.log
+            printf '%s\n' "$repo" >> failure_prs.log
             merge_op=true
             qualified_members_state=unloaded
             # if [[ $repo == "sonic-net/sonic-mgmt" ]]; then
             #   # For sonic-mgmt repo, it has its own github workflow to merge the cherry pick PR
             #   merge_op=false
             # fi
-            automerge_prs=$(gh pr list -A mssonicbld --label automerge -R $repo -L 100 --search "created:>=$date_1m_ago_q" --json body,title,url,labels,statusCheckRollup,createdAt,baseRefName,comments,autoMergeRequest,reviewDecision)
-            upgrade_versions_prs=$(gh pr list -A mssonicbld -R $repo -L 100 --search "(\"Upgrade SONiC package Versions\" OR \"Upgrade docker-sonic-mgmt package versions\" OR \"Upgrade docker-ptf package versions\") in:title created:>=$date_1m_ago_q" --json body,title,url,labels,statusCheckRollup,createdAt,baseRefName,comments,autoMergeRequest,reviewDecision)
+            automerge_prs=$(gh pr list -A mssonicbld --label automerge -R "$repo" -L 100 --search "created:>=$date_1m_ago_q" --json body,title,url,labels,statusCheckRollup,createdAt,baseRefName,comments,autoMergeRequest,reviewDecision)
+            upgrade_versions_prs=$(gh pr list -A mssonicbld -R "$repo" -L 100 --search "(\"Upgrade SONiC package Versions\" OR \"Upgrade docker-sonic-mgmt package versions\" OR \"Upgrade docker-ptf package versions\") in:title created:>=$date_1m_ago_q" --json body,title,url,labels,statusCheckRollup,createdAt,baseRefName,comments,autoMergeRequest,reviewDecision)
             # Renovate labels a security update automerge unless the module is patched-module. Listed at any age:
             # a security update can stay open past a month while a blocker is fixed, and still has to merge
-            renovate_prs=$(gh pr list -A app/renovate --label automerge --label security -R $repo -L 100 --json author,body,title,url,labels,statusCheckRollup,createdAt,baseRefName,comments,headRefOid,headRefName,autoMergeRequest,reviewDecision)
-            qualified_approval_prs=$(gh pr list --label Qualified-approval -R $repo -L 100 --search "updated:>=$date_1m_ago_q" --json author,body,title,url,labels,statusCheckRollup,createdAt,baseRefName,comments,headRefOid,headRefName,isDraft)
+            renovate_prs=$(gh pr list -A app/renovate --label automerge --label security -R "$repo" -L 100 --json author,body,title,url,labels,statusCheckRollup,createdAt,baseRefName,comments,headRefOid,headRefName,autoMergeRequest,reviewDecision)
+            qualified_approval_prs=$(gh pr list --label Qualified-approval -R "$repo" -L 100 --search "updated:>=$date_1m_ago_q" --json author,body,title,url,labels,statusCheckRollup,createdAt,baseRefName,comments,headRefOid,headRefName,isDraft)
             prs=$(jq -sc 'add | unique_by(.url)' <(echo "$automerge_prs") <(echo "$upgrade_versions_prs") <(echo "$renovate_prs") <(echo "$qualified_approval_prs"))
             c=$(echo $prs | jq length)
             for ((i=0; i<$c; i++)); do
@@ -388,7 +386,7 @@ jobs:
                 fi
               fi
               if { echo "$title" | grep -Fqi -e "Upgrade SONiC package Versions" -e "Upgrade docker-sonic-mgmt package versions" -e "Upgrade docker-ptf package versions" || echo "$pr" | jq -e '.labels[]? | select(.name == "Qualified-approval")' > /dev/null; } && ! echo "$pr" | jq -e '.labels[]? | select(.name == "automerge")' > /dev/null; then
-                gh pr edit $url -R $repo --add-label automerge
+                gh pr edit "$url" -R "$repo" --add-label automerge
               fi
               origin_pr_url=$(echo $pr | jq .comments[].body -r | grep '^Original PR: ' | grep -Eo "https://github.com/.*/pull/[0-9]*" | head -n1 || true)
               created_at=$(echo $pr | jq .createdAt -r)
@@ -407,7 +405,7 @@ jobs:
                   continue
                 fi
               fi
-              echo $repo | grep ^Azure/ && base_ref=msft-$base_ref
+              printf '%s\n' "$repo" | grep -i '^Azure/' && base_ref=msft-$base_ref
               cc=$(echo $checks | jq length)
               set -x
               pr_success=true
@@ -518,9 +516,9 @@ jobs:
                 (( ++rc ))
                 continue
               fi
-              if output=$(gh pr merge $opt "${merge_flags[@]}" $merge_head -R $repo $url -b "$body" 2>&1); then
+              if output=$(gh pr merge $opt "${merge_flags[@]}" $merge_head -R "$repo" "$url" -b "$body" 2>&1); then
                 if [[ "$queue_required" == false && -n "$origin_pr_url" ]]; then
-                  gh pr edit $origin_pr_url -R $repo --add-label "Included in $base_ref Branch" --remove-label "Created PR to $base_ref Branch,Cherry Pick Conflict_$base_ref"
+                  gh pr edit "$origin_pr_url" -R "$repo" --add-label "Included in $base_ref Branch" --remove-label "Created PR to $base_ref Branch,Cherry Pick Conflict_$base_ref"
                 fi
               else
                 (( ++rc ))
@@ -535,6 +533,8 @@ jobs:
       displayName: cherry pick scanning
       env:
         SCAN_REPOS: ${{ parameters.repos }}
+        EXTRA_SCAN_REPOS: $(EXTRA_REPOS)
+        GH_TOKEN: $(GITHUB-TOKEN)
         EXCLUDED_ADMIN_MENTIONS: $(excludedAdminMentions)
     - script: |
         set -ex
@@ -578,9 +578,10 @@ jobs:
           local full_body=$(printf "%s\n\n%s" "$comment_body" "$comment_watermark")
           gh pr comment "$pr_url" --body "$full_body"
         }
-        repos="$SCAN_REPOS"
+        source azure-pipelines/scripts/scan-repositories.sh
+        read_scan_repositories "$SCAN_REPOS" "${EXTRA_SCAN_REPOS:-}"
         branch_owners=$(cat azure-pipelines/release-branch-owners.json)
-        for repo in $repos $(EXTRA_REPOS); do
+        for repo in "${scan_repositories[@]}"; do
           echo ======== working for $repo ========
           echo "=======Results for $repo======" >> label_scan.log
           prs=$(gh pr list -R "$repo" --state merged -L 200 --search "updated:>=$one_week_ago" --json url,labels,author,comments | jq -c '[.[] | select((.author.login // "") != "mssonicbld")]')
@@ -670,6 +671,8 @@ jobs:
       displayName: label scanning
       env:
         SCAN_REPOS: ${{ parameters.repos }}
+        EXTRA_SCAN_REPOS: $(EXTRA_REPOS)
+        GH_TOKEN: $(GITHUB-TOKEN)
     - script: |
         set -ex
         [ -f label_scan.log ] && cat label_scan.log

@@ -31,9 +31,6 @@ jobs:
         sudo apt update
         sudo apt install gh jq -y
 
-        echo $TOKEN | gh auth login --with-token
-      env:
-        TOKEN: $(GITHUB-TOKEN)
       displayName: install dependencies
     - script: |
         set -e
@@ -46,10 +43,11 @@ jobs:
           local full_body=$(printf "%s\n\n%s" "$comment_body" "$comment_watermark")
           gh pr comment "$pr_url" --body "$full_body"
         }
-        repos="${{ parameters.repos }}"
+        source azure-pipelines/scripts/scan-repositories.sh
+        read_scan_repositories "$SCAN_REPOS" "${EXTRA_SCAN_REPOS:-}"
         rm -rf cherry_pick_scan.log
         rc=0
-        for repo in $repos $(EXTRA_REPOS); do
+        for repo in "${scan_repositories[@]}"; do
           echo ======== working for $repo ========
           echo ======= Result for $repo ====== >> cherry_pick_scan.log
           prs=$(gh pr list -R "$repo" --state all -L 300 --search "updated:>=$date_3d_ago -author:mssonicbld" --json url,labels,body,author,updatedAt,state,baseRefName --jq '[.[] | select(.state != "CLOSED" and (.baseRefName == "main" or .baseRefName == "master"))]')
@@ -209,6 +207,10 @@ jobs:
         done
       displayName: PR description scanning
       condition: false
+      env:
+        SCAN_REPOS: ${{ parameters.repos }}
+        EXTRA_SCAN_REPOS: $(EXTRA_REPOS)
+        GH_TOKEN: $(GITHUB-TOKEN)
     - script: |
         set -ex
         [ -f cherry_pick_scan.log ] && cat cherry_pick_scan.log
@@ -224,8 +226,9 @@ jobs:
           local full_body=$(printf "%s\n\n%s" "$comment_body" "$comment_watermark")
           gh pr comment "$pr_url" --body "$full_body"
         }
-        repos="${{ parameters.repos }}"
-        for repo in $repos $(EXTRA_REPOS); do
+        source azure-pipelines/scripts/scan-repositories.sh
+        read_scan_repositories "$SCAN_REPOS" "${EXTRA_SCAN_REPOS:-}"
+        for repo in "${scan_repositories[@]}"; do
           echo ======== checking waiting workflow runs for $repo ========
           repo_maintainer=${repo}-maintainer
           waiting_runs=$(gh run list -R "$repo" --status action_required --json name,headSha --jq '.[] | select(.name == "CodeQL" or .name == "Semgrep") | .headSha' | sort -u)
@@ -257,6 +260,10 @@ jobs:
         done
       displayName: scan for action required workflows
       condition: always()
+      env:
+        SCAN_REPOS: ${{ parameters.repos }}
+        EXTRA_SCAN_REPOS: $(EXTRA_REPOS)
+        GH_TOKEN: $(GITHUB-TOKEN)
     - script: |
         set -ex
         [ -f workflow_scan.log ] && cat workflow_scan.log
