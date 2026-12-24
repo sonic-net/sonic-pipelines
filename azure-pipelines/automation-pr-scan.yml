@@ -230,8 +230,11 @@ jobs:
             /^[a-z]+[[:space:]]*\([[:space:]]*$/ { block = $1; next }
             { if (block != "") $0 = block " " $0; $1 = $1; if ($1 != "require" && $1 != "go") print }' | sort
         }
+        # Trace only the validated repositories, not the raw inputs.
+        { set +x; } 2>/dev/null
         source azure-pipelines/scripts/scan-repositories.sh
         read_scan_repositories "$SCAN_REPOS" "${EXTRA_SCAN_REPOS:-}"
+        set -x
         branch_owners=$(cat azure-pipelines/release-branch-owners.json)
         rm -rf failure_prs.log skip_prs.log
         rc=0
@@ -578,8 +581,11 @@ jobs:
           local full_body=$(printf "%s\n\n%s" "$comment_body" "$comment_watermark")
           gh pr comment "$pr_url" --body "$full_body"
         }
+        # Trace only the validated repositories, not the raw inputs.
+        { set +x; } 2>/dev/null
         source azure-pipelines/scripts/scan-repositories.sh
         read_scan_repositories "$SCAN_REPOS" "${EXTRA_SCAN_REPOS:-}"
+        set -x
         branch_owners=$(cat azure-pipelines/release-branch-owners.json)
         for repo in "${scan_repositories[@]}"; do
           echo ======== working for $repo ========

@@ -226,8 +226,11 @@ jobs:
           local full_body=$(printf "%s\n\n%s" "$comment_body" "$comment_watermark")
           gh pr comment "$pr_url" --body "$full_body"
         }
+        # Trace only the validated repositories, not the raw inputs.
+        { set +x; } 2>/dev/null
         source azure-pipelines/scripts/scan-repositories.sh
         read_scan_repositories "$SCAN_REPOS" "${EXTRA_SCAN_REPOS:-}"
+        set -x
         for repo in "${scan_repositories[@]}"; do
           echo ======== checking waiting workflow runs for $repo ========
           repo_maintainer=${repo}-maintainer
